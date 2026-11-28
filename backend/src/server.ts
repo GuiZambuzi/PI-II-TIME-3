@@ -60,7 +60,7 @@ app.use('/dashboard', dashboardRouter);
 // exigirLogin (João Victor Grisolia Luis): sem login, as rotas de /demandas respondem 401
 app.use('/demandas', exigirLogin, demandasRouter);
 
-app.use('/demandas', exigirLogin, kanbanRouter);
+app.use('/demandas/kanban', exigirLogin, kanbanRouter);
 
 // Rotas de usuários e autenticação (POST /login, GET /sessao, POST /logout, GET /usuarios)
 app.use('/', usuariosRouter);
