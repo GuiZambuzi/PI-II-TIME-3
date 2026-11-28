@@ -26,21 +26,25 @@ const normalizar = (valor: unknown): string =>
 // Ajuste conforme os status exatos salvos na tabela demandas do seu time
 const TRANSICOES_POR_PERFIL: Record<string, Record<string, string[]>> = {
     "Membro da Equipe": {
-        "pendente": ["em analise", "em execucao"],
-        "em analise": ["em execucao"],
-        "em execucao": ["em analise"]
+        "aberta": ["em andamento"],
+        "em andamento": ["em revisão"],
+        "em revisão": ["em andamento"]
     },
+
     "Líder de Projeto": {
-        "pendente": ["em analise", "em execucao", "concluido"],
-        "em analise": ["pendente", "em execucao", "concluido"],
-        "em execucao": ["em analise", "concluido"],
-        "concluido": ["em execucao"]
+        "aberta": ["em andamento", "cancelada"],
+        "em andamento": ["aberta", "em revisão", "cancelada"],
+        "em revisão": ["em andamento", "concluída", "cancelada"],
+        "concluída": ["em andamento"],
+        "cancelada": ["aberta"]
     },
+
     "Administrador": {
-        "pendente": ["em analise", "em execucao", "concluido"],
-        "em analise": ["pendente", "em execucao", "concluido"],
-        "em execucao": ["em analise", "concluido"],
-        "concluido": ["em analise", "em execucao"]
+        "aberta": ["em andamento", "em revisão", "concluída", "cancelada"],
+        "em andamento": ["aberta", "em revisão", "concluída", "cancelada"],
+        "em revisão": ["aberta", "em andamento", "concluída", "cancelada"],
+        "concluída": ["aberta", "em andamento", "em revisão", "cancelada"],
+        "cancelada": ["aberta", "em andamento"]
     }
 };
 

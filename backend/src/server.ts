@@ -6,6 +6,7 @@ import usuariosRouter from './routes/usuarios';
 import cadastroDemandaRouter from './routes/cadastroDemanda';
 import detalhesDemandasRouter from './routes/detalhesDemandas';
 import dashboardRouter from './routes/dashboard';
+import kanbanRouter from './routes/listagem_nova_prototipo';
 import { initPool, getConn, closePool } from './database/db';
 import { exigirLogin } from './middleware/exigirLogin';
 
@@ -58,6 +59,8 @@ app.use('/dashboard', dashboardRouter);
 // Rota de listagem de demandas
 // exigirLogin (João Victor Grisolia Luis): sem login, as rotas de /demandas respondem 401
 app.use('/demandas', exigirLogin, demandasRouter);
+
+app.use('/demandas', exigirLogin, kanbanRouter);
 
 // Rotas de usuários e autenticação (POST /login, GET /sessao, POST /logout, GET /usuarios)
 app.use('/', usuariosRouter);
