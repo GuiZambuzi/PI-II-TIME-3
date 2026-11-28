@@ -134,6 +134,7 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
         const prioridade = String(req.query.prioridade || "").trim();
         const tipo = String(req.query.tipo || "").trim();
         const ordenacao = String(req.query.ordenacao || "").trim();
+        const minhas = String(req.query.minhas || "").trim();
         const pagina = Math.max(1, Number(req.query.pagina) || 1);
         const limite = Math.max(1, Math.min(100, Number(req.query.limite) || 10));
         const deslocamento = (pagina - 1) * limite;
@@ -173,6 +174,12 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
 
         let filtros = visiveis.sql;
         const binds: any = { ...visiveis.binds };
+
+        // filtra somente as demandas atribuidas ao usuario logado
+        if (minhas === "true") {
+            filtros += ` AND d.id_responsavel = :idUsuarioMinhas`;
+            binds.idUsuarioMinhas = req.session.usuario!.id;
+        }
 
         // Busca por título, projeto ou responsável.
         if (busca) {

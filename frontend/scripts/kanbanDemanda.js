@@ -67,9 +67,17 @@ async function carregarDemandas() {
 
         todasDemandas = [];
 
+        const filtroAtribuicao = document.querySelector('#filtroAtribuicao').value;
+
         // busca todas as paginas de demandas
         do {
-            const resposta = await fetch(`${API_URL}/demandas?pagina=${pagina}&limite=${limite}`, {
+            const parametros = new URLSearchParams({
+                pagina: pagina,
+                limite: limite,
+                minhas: filtroAtribuicao,
+            });
+
+            const resposta = await fetch(`${API_URL}/demandas/kanban?${parametros.toString()}`, {
                 method: 'GET',
                 credentials: 'include',
             });
@@ -323,7 +331,7 @@ function renderizarDemandas(demandas) {
 // altera o status da demanda no banco de dados
 async function alterarStatus(id, novoStatus) {
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${id}/status`, {
+        const resposta = await fetch(`${API_URL}/demandas/kanban/${id}/status`, {
             method: 'PATCH',
             credentials: 'include',
             headers: {
@@ -367,6 +375,7 @@ function configurarFiltros() {
     document.querySelector('#filtroProjeto').addEventListener('change', aplicarFiltros);
     document.querySelector('#filtroPrioridade').addEventListener('change', aplicarFiltros);
     document.querySelector('#filtroTipo').addEventListener('change', aplicarFiltros);
+    document.querySelector('#filtroAtribuicao').addEventListener('change', carregarDemandas);
 }
 
 // inicia o kanban
