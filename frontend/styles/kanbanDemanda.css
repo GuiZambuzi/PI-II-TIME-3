@@ -1,4 +1,3 @@
-
 /*
     Feito por Rafael França Cardoso
 
@@ -231,7 +230,7 @@ body {
 .card-demanda:hover {
     border-color: #93c5fd;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.10);
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
 }
 
 .card-topo {
@@ -391,3 +390,38 @@ body {
         width: 100%;
     }
 }
+
+/*
+    Feito por Diego Prandi Silva
+    estilizacao do seletor de alteracao de status das demandas
+    estilizacao das etiquetas de identificacao dos tipos de demanda
+*/
+.card-status {
+    margin-top: 12px;
+}
+.seletor-status {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #1e293b;
+    cursor: pointer;
+    font-size: 12px;
+}
+/* .tag-tarefa {
+    background-color: #dbeafe;
+    color: #1d4ed8;
+}
+.tag-defeito {
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
+.tag-melhoria {
+    background-color: #dcfce7;
+    color: #15803d;
+}
+.tag-documentacao {
+    background-color: #f3e8ff;
+    color: #7e22ce;
+} */ 
