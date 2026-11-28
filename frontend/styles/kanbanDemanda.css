@@ -409,7 +409,7 @@ body {
     cursor: pointer;
     font-size: 12px;
 }
-/* .tag-tarefa {
+.tag-tarefa {
     background-color: #dbeafe;
     color: #1d4ed8;
 }
@@ -424,4 +424,4 @@ body {
 .tag-documentacao {
     background-color: #f3e8ff;
     color: #7e22ce;
-} */ 
+}
