@@ -77,7 +77,7 @@ async function carregarDemandas() {
                 minhas: filtroAtribuicao,
             });
 
-            const resposta = await fetch(`${API_URL}/demandas/kanban?${parametros.toString()}`, {
+            const resposta = await fetch(`${API_URL}/demandas?${parametros.toString()}`, {
                 method: 'GET',
                 credentials: 'include',
             });
@@ -89,6 +89,9 @@ async function carregarDemandas() {
             const dados = await resposta.json();
 
             todasDemandas = todasDemandas.concat(dados.demandas);
+            if (dados.demandas.length === 0) {
+                break;
+            }
             total = Number(dados.total);
 
             pagina++;
@@ -240,6 +243,9 @@ function criarCard(demanda) {
 
     rodape.appendChild(criarElemento('span', 'card-prazo', formatarData(demanda.prazoFinalizacao)));
 
+    //Dias uteis aberto
+    rodape.appendChild(criarElemento('span', 'card-dias', (demanda.diasUteisAberto ?? 0) + ' dias úteis'));
+
     card.appendChild(rodape);
 
     // seletor para alterar o status
@@ -331,7 +337,7 @@ function renderizarDemandas(demandas) {
 // altera o status da demanda no banco de dados
 async function alterarStatus(id, novoStatus) {
     try {
-        const resposta = await fetch(`${API_URL}/demandas/kanban/${id}/status`, {
+        const resposta = await fetch(`${API_URL}/demandas/${id}/status`, {
             method: 'PATCH',
             credentials: 'include',
             headers: {
@@ -355,6 +361,7 @@ async function alterarStatus(id, novoStatus) {
 
         if (demanda) {
             demanda.status = dados.demanda.status;
+            demanda.diasUteisAberto = dados.demanda.diasUteisAberto;
         }
 
         // atualiza as colunas
