@@ -1,17 +1,23 @@
 /*
  * Autor: Guilherme Henrique Lopes Zambuzi
- * Descrição: Rota de listagem de demandas (com filtros, ordenação, paginação e
- * contador de dias úteis excluindo fins de semana e feriados nacionais) e
- * atualização de status com validação de permissão por perfil.
+ * Descrição: Rotas do quadro de demandas (Kanban):
+ *  - GET /demandas/kanban: lista as demandas que o usuário pode ver (filtros,
+ *    ordenação e paginação) com o contador de dias úteis em aberto, que não conta
+ *    sábados, domingos nem feriados nacionais;
+ *  - PATCH /demandas/kanban/:id/status: muda o status do card respeitando o ciclo
+ *    de vida e as permissões de cada perfil (regras em middleware/permissoes.ts)
+ *    e registra a mudança no histórico de alterações.
  */
 
 import { Router, Request, Response } from "express";
 import { getConn } from "../database/db";
 import { exigirLogin } from "../middleware/exigirLogin";
-// permissões por perfil (João Victor Grisolia Luis)
+// permissões por perfil e ciclo de vida do status (João Victor Grisolia Luis)
 import {
     filtroDemandasVisiveis,
-    podeGerenciarDemanda,
+    podeAcessarProjeto,
+    podeAlterarStatus,
+    TRANSICOES_STATUS,
     DemandaPermissao
 } from "../middleware/permissoes";
 // cache de feriados nacionais via BrasilAPI
@@ -22,30 +28,18 @@ const router = Router();
 const normalizar = (valor: unknown): string =>
     String(valor ?? "").trim().toLocaleLowerCase("pt-BR");
 
-// Transições permitidas por perfil para o board ("pendente", "em analise", "em execucao", "concluido")
-// Ajuste conforme os status exatos salvos na tabela demandas do seu time
-const TRANSICOES_POR_PERFIL: Record<string, Record<string, string[]>> = {
-    "Membro da Equipe": {
-        "aberta": ["em andamento"],
-        "em andamento": ["em revisão"],
-        "em revisão": ["em andamento"]
-    },
+// Status válidos, tirados do ciclo de vida definido em permissoes.ts.
+// A chave é o texto normalizado (minúsculo) e o valor é o texto exato que o
+// CHECK da tabela demandas aceita (com acento e maiúscula).
+const STATUS_CANONICOS: Record<string, string> = {};
+for (const status of Object.keys(TRANSICOES_STATUS)) {
+    STATUS_CANONICOS[normalizar(status)] = status;
+}
 
-    "Líder de Projeto": {
-        "aberta": ["em andamento", "cancelada"],
-        "em andamento": ["aberta", "em revisão", "cancelada"],
-        "em revisão": ["em andamento", "concluída", "cancelada"],
-        "concluída": ["em andamento"],
-        "cancelada": ["aberta"]
-    },
-
-    "Administrador": {
-        "aberta": ["em andamento", "em revisão", "concluída", "cancelada"],
-        "em andamento": ["aberta", "em revisão", "concluída", "cancelada"],
-        "em revisão": ["aberta", "em andamento", "concluída", "cancelada"],
-        "concluída": ["aberta", "em andamento", "em revisão", "cancelada"],
-        "cancelada": ["aberta", "em andamento"]
-    }
+// Demanda encerrada: o contador de dias úteis para de crescer
+const ehEncerrada = (status: unknown): boolean => {
+    const s = normalizar(status);
+    return s === "concluída" || s === "cancelada";
 };
 
 function extrairDataLocal(valor: unknown): Date | null {
@@ -92,6 +86,7 @@ async function obterSetFeriados(anoInicial: number, anoFinal: number): Promise<S
     return set;
 }
 
+// Conta os dias úteis entre a criação (não conta o próprio dia) e a data final
 function calcularDiasUteis(
     dataCriacaoRaw: unknown,
     dataFimRaw: unknown,
@@ -255,6 +250,7 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
 
         const linhas: any[] = resultado.rows || [];
 
+        // Carrega os feriados dos anos que o contador precisa (do mais antigo ao atual)
         const anoAtual = new Date().getFullYear();
         let menorAno = anoAtual;
         for (const item of linhas) {
@@ -264,6 +260,7 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
             }
         }
 
+        // Se a API de feriados falhar, o contador segue só sem sábados e domingos
         let feriadosSet = new Set<string>();
         try {
             feriadosSet = await obterSetFeriados(menorAno, anoAtual);
@@ -272,9 +269,8 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
         }
 
         const demandas = linhas.map((item) => {
-            const statusNorm = normalizar(item.status);
-            const encerrada = statusNorm === "concluido" || statusNorm === "concluída" || statusNorm === "cancelada";
-            const dataLimite = encerrada ? item.dataUltimaAtualizacao : new Date();
+            // demanda encerrada para de contar na última atualização; as demais contam até hoje
+            const dataLimite = ehEncerrada(item.status) ? item.dataUltimaAtualizacao : new Date();
 
             return {
                 ...item,
@@ -303,18 +299,24 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
     }
 });
 
-// Atualiza o status da demanda (usado quando o usuário muda o status do card/visualização)
+// Atualiza o status da demanda (usado quando o usuário muda o status do card)
 router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => {
     const idDemanda = Number(req.params.id);
     if (!Number.isInteger(idDemanda) || idDemanda <= 0) {
         return res.status(400).json({ mensagem: "ID da demanda inválido." });
     }
 
-    const novoStatusBruto = String(req.body?.status ?? "").trim();
-    const novoStatusNorm = normalizar(novoStatusBruto);
-
-    if (!novoStatusBruto) {
+    const statusInformado = String(req.body?.status ?? "").trim();
+    if (!statusInformado) {
         return res.status(400).json({ mensagem: "O novo status é obrigatório." });
+    }
+
+    // Converte para o texto exato que o banco aceita (undefined se não existir)
+    const novoStatus = STATUS_CANONICOS[normalizar(statusInformado)];
+    if (!novoStatus) {
+        return res.status(400).json({
+            mensagem: `Status inválido. Permitidos: ${Object.values(STATUS_CANONICOS).join(", ")}.`
+        });
     }
 
     const usuario = req.session.usuario!;
@@ -324,7 +326,6 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
         conn = await getConn();
 
         interface DemandaStatusRow extends DemandaPermissao {
-            status: string;
             dataCriacao: string | null;
         }
 
@@ -345,39 +346,47 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
             return res.status(404).json({ mensagem: "Demanda não encontrada." });
         }
 
-        if (!(await podeGerenciarDemanda(conn, usuario, atual))) {
-            return res.status(403).json({
-                mensagem: "Você não tem permissão para alterar o status desta demanda."
-            });
+        // Quem não enxerga a demanda (fora do projeto e não é o responsável) não mexe nela
+        const ehResponsavel = atual.idResponsavel === usuario.id;
+        if (!ehResponsavel && !(await podeAcessarProjeto(conn, usuario, atual.idProjeto))) {
+            return res.status(403).json({ mensagem: "Você não tem acesso a esta demanda." });
         }
 
-        const statusAtualNorm = normalizar(atual.status);
-        if (statusAtualNorm === novoStatusNorm) {
+        // Mesmo status: nada a fazer
+        if (atual.status === novoStatus) {
             return res.status(200).json({
                 mensagem: "Status mantido.",
                 demanda: { id: atual.id, status: atual.status }
             });
         }
 
-        const mapaPerfil = TRANSICOES_POR_PERFIL[usuario.perfil] || {};
-        const destinosPermitidos = mapaPerfil[statusAtualNorm] || [];
-
-        if (!destinosPermitidos.includes(novoStatusNorm)) {
-            return res.status(403).json({
-                mensagem: `Perfil "${usuario.perfil}" não pode alterar o status de "${atual.status}" para "${novoStatusBruto}".`
-            });
+        // Ciclo de vida + permissão do perfil (regras do escopo, em permissoes.ts):
+        // 400 = transição inválida, 403 = perfil sem permissão
+        const decisao = await podeAlterarStatus(conn, usuario, atual, novoStatus);
+        if (!decisao.permitido) {
+            return res.status(decisao.status).json({ mensagem: decisao.mensagem });
         }
 
-        await conn.execute(
+        // O UPDATE só vale se o status ainda for o que lemos acima. Assim, se outra
+        // pessoa mover o mesmo card ao mesmo tempo, ninguém sobrescreve o outro sem aviso.
+        const atualizacao = await conn.execute(
             `UPDATE demandas
-             SET status = :status,
-                 data_ultima_atualizacao = CURRENT_TIMESTAMP
-             WHERE id = :id`,
+                SET status = :novoStatus,
+                    data_ultima_atualizacao = CURRENT_TIMESTAMP
+              WHERE id = :id
+                AND status = :statusAtual`,
             {
-                status: novoStatusBruto,
-                id: idDemanda
+                novoStatus,
+                id: idDemanda,
+                statusAtual: atual.status
             }
         );
+
+        if (!atualizacao.rowsAffected) {
+            return res.status(409).json({
+                mensagem: "Esta demanda foi alterada por outra pessoa. Atualize a tela e tente novamente."
+            });
+        }
 
         await conn.execute(
             `INSERT INTO historico_alteracoes (id_demanda, id_usuario, descricao_alteracao)
@@ -385,12 +394,14 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
             {
                 idDemanda,
                 idUsuario: usuario.id,
-                descricao: `${usuario.nome} alterou o status da demanda de ${atual.status} para ${novoStatusBruto}.`
+                descricao: `${usuario.nome} alterou o status da demanda de ${atual.status} para ${novoStatus}.`
             }
         );
 
+        // UPDATE e histórico na mesma transação: ou grava os dois, ou nenhum
         await conn.commit();
 
+        // Contador atualizado para o card (a mudança já foi gravada; falha aqui não a desfaz)
         const anoAtual = new Date().getFullYear();
         const dtCriacao = extrairDataLocal(atual.dataCriacao);
         const anoInicial = dtCriacao ? dtCriacao.getFullYear() : anoAtual;
@@ -402,11 +413,9 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
             console.warn("Aviso: falha ao carregar feriados após atualizar status:", erroApi);
         }
 
-        const encerrada = novoStatusNorm === "concluido" || novoStatusNorm === "concluída" || novoStatusNorm === "cancelada";
-        const hojeISO = formatarDataISO(new Date());
         const diasUteisAberto = calcularDiasUteis(
             atual.dataCriacao,
-            encerrada ? hojeISO : new Date(),
+            ehEncerrada(novoStatus) ? formatarDataISO(new Date()) : new Date(),
             feriadosSet
         );
 
@@ -414,7 +423,7 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
             mensagem: "Status atualizado com sucesso.",
             demanda: {
                 id: atual.id,
-                status: novoStatusBruto,
+                status: novoStatus,
                 diasUteisAberto
             }
         });
@@ -432,7 +441,11 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
         });
     } finally {
         if (conn) {
-            await conn.close();
+            try {
+                await conn.close();
+            } catch (e) {
+                console.error("Erro ao fechar conexão:", e);
+            }
         }
     }
 });

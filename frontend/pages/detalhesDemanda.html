@@ -116,14 +116,30 @@
                 </div>
 
                 <div class="acoes">
-                    <a href="#" id="btnAlterarStatus">
-                        <button class="btnStatus" type="button">Alterar Status</button>
-                    </a>
+                    <div class="menuStatus">
+                        <button
+                            class="btnStatus"
+                            id="btnAlterarStatus"
+                            type="button"
+                            aria-haspopup="listbox"
+                            aria-expanded="false"
+                        >
+                            Alterar Status ▾
+                        </button>
+                        <div class="opcoesStatus" id="opcoesStatus" role="listbox" hidden></div>
+                    </div>
 
-                    <a href="#" id="btnCancelar" data-perfis="Administrador,Líder de Projeto">
-                        <button class="btnCancelar" type="button">Cancelar Demanda</button>
-                    </a>
+                    <button
+                        class="btnCancelar"
+                        id="btnCancelar"
+                        type="button"
+                        data-perfis="Administrador,Líder de Projeto"
+                    >
+                        Cancelar Demanda
+                    </button>
                 </div>
+
+                <p id="mensagemStatus" role="alert"></p>
             </div>
 
             <div class="card">

@@ -1,9 +1,9 @@
 /**
  * Diego Prandi Silva - RA: 25002584
  *
- * Arquivo: detalhesDemandas.js
+ * Arquivo: detalhesDemanda.js
  * Descrição: Responsável por buscar e exibir os detalhes de uma demanda,
- * carregar os comentários cadastrados e permitir o envio de novos comentários
+ * alterar status/cancelar, carregar comentários e exibir histórico de alterações.
  */
 
 const API_URL = 'http://localhost:3000';
@@ -33,6 +33,150 @@ const listaHistorico = document.getElementById('listaHistorico');
 const mensagemErro = document.getElementById('mensagemErro');
 const mensagemComentario = document.getElementById('mensagemComentario');
 
+const btnAlterarStatus = document.getElementById('btnAlterarStatus');
+const opcoesStatus = document.getElementById('opcoesStatus');
+const btnCancelar = document.getElementById('btnCancelar');
+const btnEditar = document.getElementById('btnEditar');
+const mensagemStatus = document.getElementById('mensagemStatus');
+
+// Todos os status previstos no escopo do PI2
+const TODOS_STATUS = ['Aberta', 'Em andamento', 'Em revisão', 'Concluída', 'Cancelada'];
+
+function fecharMenuStatus() {
+    if (opcoesStatus) {
+        opcoesStatus.hidden = true;
+    }
+    if (btnAlterarStatus) {
+        btnAlterarStatus.setAttribute('aria-expanded', 'false');
+    }
+}
+
+// Monta dentro do botão azul todas as opções disponíveis (exceto o status atual)
+function prepararAcoesStatus(statusAtual) {
+    if (!btnAlterarStatus || !opcoesStatus) return;
+
+    fecharMenuStatus();
+    opcoesStatus.innerHTML = '';
+
+    const encerrada = statusAtual === 'Concluída' || statusAtual === 'Cancelada';
+    const opcoesDisponiveis = encerrada
+        ? []
+        : TODOS_STATUS.filter((s) => s !== statusAtual);
+
+    opcoesDisponiveis.forEach((statusOpcao) => {
+        const itemBtn = document.createElement('button');
+        itemBtn.type = 'button';
+        itemBtn.className = 'opcaoStatusItem';
+        itemBtn.setAttribute('role', 'option');
+        itemBtn.textContent = statusOpcao;
+
+        itemBtn.addEventListener('click', async () => {
+            fecharMenuStatus();
+            await alterarStatus(statusOpcao);
+        });
+
+        opcoesStatus.appendChild(itemBtn);
+    });
+
+    btnAlterarStatus.hidden = encerrada || opcoesDisponiveis.length === 0;
+    if (btnCancelar) {
+        btnCancelar.hidden = encerrada || statusAtual === 'Cancelada';
+    }
+    if (btnEditar) {
+        btnEditar.hidden = encerrada;
+    }
+}
+
+if (btnAlterarStatus && opcoesStatus) {
+    btnAlterarStatus.addEventListener('click', (evento) => {
+        evento.stopPropagation();
+        const vaiAbrir = opcoesStatus.hidden;
+        opcoesStatus.hidden = !vaiAbrir;
+        btnAlterarStatus.setAttribute('aria-expanded', String(vaiAbrir));
+    });
+
+    document.addEventListener('click', (evento) => {
+        if (!opcoesStatus.hidden && !opcoesStatus.contains(evento.target) && evento.target !== btnAlterarStatus) {
+            fecharMenuStatus();
+        }
+    });
+}
+
+let timeoutPopupStatus = null;
+
+function mostrarPopupStatus(mensagem, tipo = 'sucesso') {
+    if (mensagemStatus) {
+        mensagemStatus.textContent = mensagem;
+    }
+
+    let popup = document.getElementById('popupStatusDemanda');
+    if (!popup) {
+        popup = document.createElement('div');
+        popup.id = 'popupStatusDemanda';
+        popup.className = 'popupToast';
+        popup.setAttribute('aria-live', 'polite');
+        document.body.appendChild(popup);
+    }
+
+    clearTimeout(timeoutPopupStatus);
+
+    popup.textContent = mensagem;
+    popup.className = `popupToast ${tipo}`;
+
+    // Força reflow para animar a entrada
+    void popup.offsetWidth;
+    popup.classList.add('visivel');
+
+    timeoutPopupStatus = setTimeout(() => {
+        popup.classList.remove('visivel');
+    }, 3500);
+}
+
+// Chama o backend para mudar o status (permissões, transições e histórico ficam no backend)
+async function alterarStatus(statusNovo) {
+    if (mensagemStatus) {
+        mensagemStatus.textContent = '';
+    }
+
+    try {
+        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ status: statusNovo }),
+        });
+
+        const dados = await resposta.json();
+
+        if (!resposta.ok) {
+            mostrarPopupStatus(
+                dados.mensagem || 'Não foi possível alterar o status.',
+                'erro'
+            );
+            return;
+        }
+
+        mostrarPopupStatus(
+            dados.mensagem || 'Status atualizado com sucesso.',
+            'sucesso'
+        );
+        await carregarDemanda();
+        await carregarHistorico();
+    } catch (erro) {
+        console.error('Erro ao alterar status:', erro);
+        mostrarPopupStatus('Erro ao conectar com o servidor.', 'erro');
+    }
+}
+
+// Cancelar nunca apaga: só muda o status para Cancelada, e o histórico fica
+if (btnCancelar) {
+    btnCancelar.addEventListener('click', () => {
+        if (confirm('Deseja realmente cancelar esta demanda? Esta ação não pode ser desfeita.')) {
+            alterarStatus('Cancelada');
+        }
+    });
+}
+
 // Procura um campo considerando os nomes possíveis retornados pela API
 function pegarCampo(objeto, nomes) {
     for (const nome of nomes) {
@@ -58,6 +202,7 @@ async function carregarDemanda() {
     if (!idDemanda || isNaN(Number(idDemanda)) || Number(idDemanda) <= 0) {
         mostrarErro('ID da demanda inválido. Volte para a listagem e selecione uma demanda.');
         titulo.textContent = 'Demanda não encontrada';
+        prepararAcoesStatus('');
         return;
     }
 
@@ -74,13 +219,15 @@ async function carregarDemanda() {
             return;
         }
 
+        const statusAtual = pegarCampo(dados, ['status']);
+
         // Preenche a tela com os dados vindos da API
         titulo.textContent = pegarCampo(dados, ['titulo']);
         descricao.textContent = pegarCampo(dados, ['descricao']);
         tipo.textContent = pegarCampo(dados, ['tipo']);
 
         prioridade.textContent = pegarCampo(dados, ['prioridade']);
-        status.textContent = pegarCampo(dados, ['status']);
+        status.textContent = statusAtual;
 
         projeto.textContent = pegarCampo(dados, ['projetoNome', 'nomeProjeto', 'projeto']);
 
@@ -97,12 +244,13 @@ async function carregarDemanda() {
         ]);
         prazoFinalizacao.textContent = pegarCampo(dados, ['prazoFinalizacao']);
 
-        // Mantém os links com o ID da demanda
-        document.getElementById('btnEditar').href = `cadastroDemanda.html?id=${idDemanda}`;
+        // Monta as opções no menu do botão azul
+        prepararAcoesStatus(statusAtual);
 
-        document.getElementById('btnAlterarStatus').href = `cadastroDemanda.html?id=${idDemanda}`;
-
-        document.getElementById('btnCancelar').href = `cadastroDemanda.html?id=${idDemanda}`;
+        // Mantém o link de edição com o ID da demanda
+        if (btnEditar) {
+            btnEditar.href = `cadastroDemanda.html?id=${idDemanda}`;
+        }
 
         // Atualiza as classes visuais
         prioridade.className = 'prioridade ' + String(prioridade.textContent).toLowerCase();
