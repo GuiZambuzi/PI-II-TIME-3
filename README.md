@@ -35,6 +35,7 @@ O sistema contempla demandas como **tarefas**, **defeitos ("bugs")**, **melhoria
 * **Backend:** Node.js com TypeScript e Express (porta `3000`).
 * **Banco de dados:** Oracle, acessado pelo pacote `oracledb`.
 * **Autenticação:** sessão com cookie (`express-session`) e senhas armazenadas com hash `bcrypt` (`bcryptjs`).
+* **API externa:** [BrasilAPI](https://brasilapi.com.br/) para verificar feriados nacionais no prazo de finalização (é necessário acesso à internet).
 
 ### Estrutura de pastas
 
@@ -45,9 +46,10 @@ PI-II-Time-3/
 │       ├── database/db.ts    → conexão (pool) com o Oracle
 │       ├── middleware/       → exigirLogin (autenticação) e permissoes (perfis)
 │       ├── routes/           → rotas da API
+│       ├── feriados.ts       → consulta de feriados nacionais (BrasilAPI)
 │       └── server.ts         → servidor Express
 ├── frontend/
-│   ├── pages/                → telas (login, dashboard, listagem, cadastro, detalhes)
+│   ├── pages/                → telas (login, dashboard, listagem, kanban, cadastro/edição, detalhes)
 │   ├── scripts/              → JavaScript de cada tela (sessao.js é comum às telas internas)
 │   └── styles/               → CSS de cada tela
 ├── docs/script.sql           → criação das tabelas e carga inicial do banco
@@ -199,16 +201,18 @@ Todos os usuários abaixo são inseridos pelo `docs/script.sql`. As senhas segue
 |---|---|---|---|
 | ana.admin@empresa.com | `Admin123` | Administrador | Todos (Administrador) |
 | rafael@teste.com | `Rafael123` | Administrador | Todos (Administrador) |
-| joao@teste.com | `Joao1234` | Líder de Projeto | Sistema Web, Aplicativo Mobile, Portal do Cliente |
-| ana@teste.com | `AnaCosta1` | Líder de Projeto | Sistema Web, Aplicativo Mobile |
-| pedro@teste.com | `Pedro123` | Membro da Equipe | Sistema Web, Aplicativo Mobile, Portal do Cliente |
-| maria@teste.com | `Maria123` | Membro da Equipe | Sistema Web, Aplicativo Mobile, Portal do Cliente |
-| bruno.lider@empresa.com | `Lider123` | Líder de Projeto | Nenhum |
-| carla.lider@empresa.com | `Lider456` | Líder de Projeto | Nenhum |
-| diego.membro@empresa.com | `Membro123` | Membro da Equipe | Nenhum |
-| elisa.membro@empresa.com | `Membro456` | Membro da Equipe | Nenhum |
+| joao@teste.com | `Joao1234` | Líder de Projeto | Sistema Web, Portal do Cliente |
+| ana@teste.com | `AnaCosta1` | Líder de Projeto | Aplicativo Mobile |
+| bruno.lider@empresa.com | `Lider123` | Líder de Projeto | Portal do Cliente |
+| carla.lider@empresa.com | `Lider456` | Líder de Projeto | Portal do Cliente |
+| pedro@teste.com | `Pedro123` | Membro da Equipe | Sistema Web |
+| maria@teste.com | `Maria123` | Membro da Equipe | Aplicativo Mobile |
+| diego.membro@empresa.com | `Membro123` | Membro da Equipe | Portal do Cliente |
+| elisa.membro@empresa.com | `Membro456` | Membro da Equipe | Portal do Cliente |
 
-> Líderes e membros só enxergam as demandas dos projetos em que estão vinculados (tabela `usuario_projetos`) ou atribuídas a eles. Os usuários sem projeto vinculado conseguem entrar no sistema, mas não veem demandas. Para ver tudo, entre com um Administrador.
+> Líderes e membros só enxergam as demandas dos projetos em que estão vinculados (tabela `usuario_projetos`) ou atribuídas a eles. Para ver tudo, entre com um Administrador.
+
+**Sugestão para demonstrar os perfis:** entre com `joao@teste.com` (Líder) para criar, editar, alterar status e cancelar demandas; e com `pedro@teste.com` ou `diego.membro@empresa.com` (Membro) para ver as restrições — o Membro não vê o menu de cadastro e só pode mover as demandas atribuídas a ele de Aberta → Em andamento → Em revisão.
 
 ---
 
@@ -229,6 +233,15 @@ Cada demanda pertence a um projeto e possui título, descrição, tipo, priorida
 
 **Status:** Aberta, Em andamento, Em revisão, Concluída e Cancelada. Toda demanda começa como **Aberta**. As demandas não são excluídas do banco: quando não são mais necessárias, passam para **Cancelada**.
 
+### Regras do sistema
+
+* **Ciclo de vida do status:** Aberta → Em andamento → Em revisão → Concluída; de Em revisão é possível voltar para Em andamento. Não é permitido concluir direto de Em andamento nem voltar para Aberta. O cancelamento pode ser feito em qualquer status, menos em uma demanda já concluída.
+* **Sem exclusão física:** não existe rota de exclusão, e gatilhos (*triggers*) no banco impedem apagar demandas e registros do histórico.
+* **Data da última atualização:** é atualizada automaticamente sempre que a demanda é alterada.
+* **Histórico de alterações:** cada alteração de status, responsável, prioridade, prazo, dados da demanda e o cancelamento é registrada com quem alterou e quando (ex.: *"João Silva alterou o status da demanda de Aberta para Em andamento."*). O histórico nunca é apagado.
+* **Feriado nacional:** no cadastro e na alteração do prazo, a API externa [BrasilAPI](https://brasilapi.com.br/) é consultada, e um prazo em feriado nacional é recusado com mensagem de erro.
+* **Comentários:** ficam vinculados à demanda e ao usuário logado, com data e hora.
+
 ### Perfis de acesso
 
 O acesso exige login, e as permissões são verificadas no backend (respostas `401` sem login e `403` sem permissão):
@@ -241,11 +254,14 @@ O acesso exige login, e as permissões são verificadas no backend (respostas `4
 
 ### Telas
 
-* **Login:** autenticação por e-mail e senha.
-* **Dashboard:** totais por status, prioridade e tipo, demandas críticas em aberto e próximas do prazo.
-* **Listagem de demandas:** filtros por status, prioridade e tipo, busca textual, ordenação e paginação.
-* **Cadastro de demanda:** criação de demandas (Administrador e Líder de Projeto).
-* **Detalhes da demanda:** dados completos e comentários.
+* **Login:** autenticação por e-mail e senha. As telas internas exigem login e mostram, no cabeçalho, o nome e o perfil do usuário e o botão **Sair**.
+* **Dashboard:** totais por status, prioridade e tipo, demandas críticas em aberto e demandas próximas do prazo (próximos 7 dias).
+* **Listagem de demandas:** filtros por status, prioridade e tipo, busca textual, ordenação (prioridade, data de criação, prazo ou status) e paginação; o botão de visualizar leva aos detalhes da demanda.
+* **Quadro de demandas (Kanban):** uma coluna por status, busca, filtros por projeto, prioridade, tipo e "Minhas demandas", contador de dias úteis em aberto (sem sábados, domingos e feriados nacionais) e alteração de status direto no card.
+* **Cadastro/Edição de demanda:** criação e edição dos dados da demanda (título, descrição, tipo, prioridade, responsável e prazo). Disponível para Administrador e Líder de Projeto.
+* **Detalhes da demanda:** dados completos, alteração de status, cancelamento, comentários e histórico de alterações.
+
+As telas mostram ao usuário as mensagens de erro retornadas pela API (por exemplo, `400`, `401`, `403` e `404`).
 
 ---
 
