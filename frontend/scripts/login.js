@@ -5,16 +5,13 @@ João Victor Grisolia Luis - RA: 26005781
 Arquivo: login.js
 Descrição: Este arquivo contém a lógica de validação do formulário de login,
 a exibição de mensagens de erro, a alternância da visibilidade da senha e a
-integração com a API (POST /login). Após o login, os dados do usuário (incluindo
-o perfil) ficam guardados no sessionStorage para manter o usuário autenticado
-ao navegar pelo sistema.
+integração com a API (POST /login). Após o login, a API cria a sessão no servidor
+e envia o cookie demandly.sid; é esse cookie que mantém o usuário autenticado ao
+navegar pelo sistema (as telas internas consultam GET /sessao pelo sessao.js).
 */
 
 // endereço da API (ajuste a porta e o caminho conforme o servidor da equipe).
 const API_URL = "http://localhost:3000";
-
-// chave onde os dados do usuário logado ficam guardados no navegador
-const chave_usuario = "usuarioLogado";
 
 const formulario = document.querySelector("#formLogin");
 
@@ -131,8 +128,9 @@ formulario.addEventListener("submit", async function(event) {
         const resultado = await enviarLogin(email, senha);
 
         if (resultado.status === 200) {
-            // guarda as credenciais do usuário (id, nome, email e perfil) para as outras telas
-            sessionStorage.setItem(chave_usuario, JSON.stringify(resultado.dados.usuario));
+            // login aceito: a API já criou a sessão e enviou o cookie (demandly.sid).
+            // As outras telas descobrem quem está logado pelo GET /sessao (sessao.js),
+            // então não é preciso guardar os dados do usuário no navegador.
             window.location.href = "dashboard.html";
             return;
         }
