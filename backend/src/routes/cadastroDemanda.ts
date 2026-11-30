@@ -63,7 +63,13 @@ async function validarPrazo(prazo: string): Promise<{ status: number; mensagem: 
     if (Number.isNaN(data.getTime()) || data.toISOString().slice(0, 10) !== prazo) {
         return { status: 400, mensagem: "Prazo inválido. A data informada não existe." };
     }
-
+    // Não aceita data anterior a hoje (hoje ainda é permitido).
+    // Compara em AAAA-MM-DD, que ordena igual a data.
+    const agora = new Date();
+    const hojeISO = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
+    if (prazo < hojeISO) {
+        return { status: 400, mensagem: "O prazo não pode ser uma data no passado." };
+    }
     try {
         const feriado = await buscarFeriadoNacional(prazo);
         if (feriado) {
@@ -85,6 +91,20 @@ async function validarPrazo(prazo: string): Promise<{ status: number; mensagem: 
 
 // Converte AAAA-MM-DD para DD/MM/AAAA (usado nas frases do histórico)
 const formatarDataBR = (iso: string): string => iso.split("-").reverse().join("/");
+
+// O responsável de uma demanda precisa estar vinculado ao projeto dela
+// (tabela usuario_projetos). Sem isso, quem chamasse a API direto poderia
+// atribuir a demanda a alguém de fora do projeto.
+async function responsavelNoProjeto(conn: any, idResponsavel: number, idProjeto: number): Promise<boolean> {
+    const resultado = await conn.execute(
+        `SELECT 1 AS "ok"
+           FROM usuario_projetos
+          WHERE id_usuario = :idResponsavel
+            AND id_projeto = :idProjeto`,
+        { idResponsavel, idProjeto }
+    );
+    return (resultado.rows?.length ?? 0) > 0;
+}
 
 // 1. ROTA GET /projetos: Lista apenas os projetos vinculados ao usuário logado
 // (o Administrador vê todos os projetos - permissão do perfil, item 2.1.1)
@@ -133,14 +153,34 @@ router.get("/projetos", exigirLogin, async (req: Request, res: Response) => {
 
 // 2. ROTA POST /demandas: Cadastra uma nova demanda com validações e persistência no Oracle
 // Só Administrador e Líder de Projeto criam demandas (Membro da Equipe recebe 403)
+// 2. ROTA POST /demandas: Cadastra uma nova demanda com validações e persistência no Oracle
+// Só Administrador e Líder de Projeto criam demandas (Membro da Equipe recebe 403)
 router.post("/demandas", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), async (req: Request, res: Response) => {
     const { titulo, descricao, tipo, prioridade, id_projeto, id_responsavel, prazo_finalizacao } = req.body;
 
     // Validação de campos obrigatórios exigidos pelo Requisito
-    if (!titulo || !descricao || !tipo || !prioridade || !id_projeto || !prazo_finalizacao) {
+    if (!titulo || !descricao || !tipo || !prioridade || !id_projeto ) {
         return res.status(400).json({
-            mensagem: "Dados incompletos. Título, descrição, tipo, prioridade, projeto e prazo são obrigatórios."
+            mensagem: "Dados incompletos. Título, descrição, tipo, prioridade e projeto são obrigatórios."
         });
+    }
+
+    // A coluna titulo é VARCHAR2(200): acima disso o Oracle dá erro (ORA-12899)
+    if (String(titulo).trim().length > 200) {
+        return res.status(400).json({
+            mensagem: "O título deve ter no máximo 200 caracteres."
+        });
+    }
+
+    const idProjetoNumero = Number(id_projeto);
+    if (!Number.isInteger(idProjetoNumero) || idProjetoNumero <= 0) {
+        return res.status(400).json({ mensagem: "Projeto inválido." });
+    }
+
+    const temResponsavel = id_responsavel !== undefined && id_responsavel !== null && id_responsavel !== "";
+    const idResponsavelNumero = temResponsavel ? Number(id_responsavel) : null;
+    if (idResponsavelNumero !== null && (!Number.isInteger(idResponsavelNumero) || idResponsavelNumero <= 0)) {
+        return res.status(400).json({ mensagem: "Responsável inválido." });
     }
 
     // Converte para o valor exato que o banco aceita (undefined se for inválido)
@@ -161,13 +201,14 @@ router.post("/demandas", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), async 
         });
     }
 
-    // Formato, data real e feriado nacional (API externa).
-    // Roda ANTES de abrir a conexão com o banco, para não segurar uma conexão
-    // do pool enquanto espera a resposta da internet.
-    const prazoTexto = String(prazo_finalizacao);
-    const erroPrazo = await validarPrazo(prazoTexto);
-    if (erroPrazo) {
-        return res.status(erroPrazo.status).json({ mensagem: erroPrazo.mensagem });
+    // O prazo é opcional: pode ser definido depois, na edição.
+    // Se veio preenchido, valida formato, data real, passado e feriado nacional.
+    const prazoTexto: string | null = prazo_finalizacao ? String(prazo_finalizacao).trim() : null;
+    if (prazoTexto !== null) {
+        const erroPrazo = await validarPrazo(prazoTexto);
+        if (erroPrazo) {
+            return res.status(erroPrazo.status).json({ mensagem: erroPrazo.mensagem });
+        }
     }
 
     const usuario = req.session.usuario!;
@@ -178,21 +219,26 @@ router.post("/demandas", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), async 
 
         // Verificar se o usuário logado está vinculado ao projeto informado
         // (o Administrador pode cadastrar em qualquer projeto)
-        if (!(await podeAcessarProjeto(conn, usuario, Number(id_projeto)))) {
+        if (!(await podeAcessarProjeto(conn, usuario, idProjetoNumero))) {
             return res.status(403).json({
                 mensagem: "Você não tem acesso a este projeto."
             });
         }
 
         // Verificar se o usuário responsável existe (caso tenha sido informado)
-        if (id_responsavel !== undefined && id_responsavel !== null && id_responsavel !== "") {
+        if (idResponsavelNumero !== null) {
             const usuarioExiste: any = await conn.execute(
                 "SELECT id FROM usuarios WHERE id = :id",
-                { id: Number(id_responsavel) }
+                { id: idResponsavelNumero }
             );
             if (usuarioExiste.rows.length === 0) {
                 return res.status(400).json({
                     mensagem: "O usuário responsável informado não existe no banco de dados."
+                });
+            }
+            if (!(await responsavelNoProjeto(conn, idResponsavelNumero, idProjetoNumero))) {
+                return res.status(400).json({
+                    mensagem: "O responsável precisa estar vinculado ao projeto da demanda."
                 });
             }
         }
@@ -210,8 +256,8 @@ router.post("/demandas", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), async 
                 descricao: String(descricao).trim(),
                 tipo: tipoCanonico,
                 prioridade: prioridadeCanonica,
-                id_projeto: Number(id_projeto),
-                id_responsavel: id_responsavel ? Number(id_responsavel) : null,
+                id_projeto: idProjetoNumero,
+                id_responsavel: idResponsavelNumero,
                 prazo: prazoTexto
             },
             { autoCommit: true } // autoCommit: true é obrigatório no Oracle para efetivar o INSERT!
@@ -262,7 +308,7 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
     const { titulo, descricao, tipo, prioridade, id_responsavel, prazo_finalizacao } = req.body ?? {};
 
     // Mesmos campos obrigatórios do cadastro (o responsável continua opcional)
-    if (!titulo || !descricao || !tipo || !prioridade || !prazo_finalizacao) {
+    if (!titulo || !descricao || !tipo || !prioridade) {
         return res.status(400).json({
             mensagem: "Dados incompletos. Título, descrição, tipo, prioridade e prazo são obrigatórios."
         });
@@ -283,6 +329,12 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
     }
 
     const novoTitulo = String(titulo).trim();
+    if (novoTitulo.length > 200) {
+        return res.status(400).json({
+            mensagem: "O título deve ter no máximo 200 caracteres."
+        });
+    }
+
     const novaDescricao = String(descricao).trim();
     const novoPrazo = String(prazo_finalizacao);
     const novoResponsavel: number | null =
@@ -290,12 +342,11 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
             ? null
             : Number(id_responsavel);
 
-    if (novoResponsavel !== null && !Number.isInteger(novoResponsavel)) {
+    if (novoResponsavel !== null && (!Number.isInteger(novoResponsavel) || novoResponsavel <= 0)) {
         return res.status(400).json({ mensagem: "Responsável inválido." });
     }
 
     const usuario = req.session.usuario!;
-
     let conn;
     try {
         conn = await getConn();
@@ -356,6 +407,11 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
                 });
             }
             nomeNovoResponsavel = existe.rows[0].nome;
+            if (!(await responsavelNoProjeto(conn, novoResponsavel, atual.idProjeto))) {
+                return res.status(400).json({
+                    mensagem: "O responsável precisa estar vinculado ao projeto da demanda."
+                });
+            }
         }
 
         // 7. Monta o UPDATE só com os campos alterados e as frases do histórico
@@ -395,9 +451,13 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
         if (prazoMudou) {
             sets.push("prazo_finalizacao = TO_DATE(:prazo, 'YYYY-MM-DD')");
             binds.prazo = novoPrazo;
-            historico.push(
-                `${quem} alterou o prazo de finalização da demanda de ${formatarDataBR(atual.prazo)} para ${formatarDataBR(novoPrazo)}.`
-            );
+            if (atual.prazo === null) {
+                historico.push(`${quem} definiu o prazo de finalização da demanda para ${formatarDataBR(novoPrazo!)}.`);
+            } else if (novoPrazo === null) {
+                historico.push(`${quem} removeu o prazo de finalização da demanda (era ${formatarDataBR(atual.prazo)}).`);
+            } else {
+                historico.push(`${quem} alterou o prazo de finalização da demanda de ${formatarDataBR(atual.prazo)} para ${formatarDataBR(novoPrazo)}.`);
+            }
         }
 
         // Nada mudou: não mexe no banco nem na data da última atualização

@@ -233,8 +233,7 @@ document.addEventListener("DOMContentLoaded", async function() {
         // Validação do Prazo de Finalização
         const prazo_finalizacao = document.getElementById("prazo_finalizacao").value;
         if (prazo_finalizacao === "") {
-            mostrarErro("erro-prazo", "O prazo de finalização é obrigatório.");
-            formularioValido = false;
+            // prazo opcional: pode ser definido depois, na edição
         } else if (!modoEdicao || prazo_finalizacao !== prazoOriginal) {
             // Na edição, só exige data futura se o prazo foi alterado
             // (uma demanda antiga pode ter o prazo já vencido e continuar editável)
@@ -268,8 +267,7 @@ document.addEventListener("DOMContentLoaded", async function() {
                 prioridade,
                 id_projeto,
                 id_responsavel: id_responsavel || null,
-                prazo_finalizacao,
-                descricao
+                prazo_finalizacao: prazo_finalizacao || null,                descricao
             };
 
             try {

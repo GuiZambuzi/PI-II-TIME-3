@@ -132,21 +132,45 @@ function mostrarPopupStatus(mensagem, tipo = 'sucesso') {
     }, 3500);
 }
 
+let alterandoStatus = false;
+
+function definirBotoesStatusDesabilitados(desabilitado) {
+    if (btnAlterarStatus) {
+        btnAlterarStatus.disabled = desabilitado;
+    }
+    if (btnCancelar) {
+        btnCancelar.disabled = desabilitado;
+    }
+    opcoesStatus?.querySelectorAll('button').forEach((item) => {
+        item.disabled = desabilitado;
+    });
+}
+
 // Chama o backend para mudar o status (permissões, transições e histórico ficam no backend)
 async function alterarStatus(statusNovo) {
+    if (alterandoStatus) return;
+
+    alterandoStatus = true;
+    definirBotoesStatusDesabilitados(true);
+
     if (mensagemStatus) {
         mensagemStatus.textContent = '';
     }
 
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${idDemanda}/status`, {
+        const resposta = await fetch(`${API_URL}/demandas/kanban/${idDemanda}/status`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
             body: JSON.stringify({ status: statusNovo }),
         });
 
-        const dados = await resposta.json();
+        let dados = {};
+        try {
+            dados = await resposta.json();
+        } catch {
+            dados = {};
+        }
 
         if (!resposta.ok) {
             mostrarPopupStatus(
@@ -165,6 +189,9 @@ async function alterarStatus(statusNovo) {
     } catch (erro) {
         console.error('Erro ao alterar status:', erro);
         mostrarPopupStatus('Erro ao conectar com o servidor.', 'erro');
+    } finally {
+        alterandoStatus = false;
+        definirBotoesStatusDesabilitados(false);
     }
 }
 

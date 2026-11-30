@@ -1,8 +1,8 @@
 /*
  * Autor: Guilherme Henrique Lopes Zambuzi
  * Descrição: Rotas do quadro de demandas (Kanban):
- *  - GET /demandas/kanban: lista as demandas que o usuário pode ver (filtros,
- *    ordenação e paginação) com o contador de dias úteis em aberto, que não conta
+ *  - GET /demandas/kanban: lista as demandas que o usuário pode ver (com o filtro
+ *    "minhas" e paginação) com o contador de dias úteis em aberto, que não conta
  *    sábados, domingos nem feriados nacionais;
  *  - PATCH /demandas/kanban/:id/status: muda o status do card respeitando o ciclo
  *    de vida e as permissões de cada perfil (regras em middleware/permissoes.ts)
@@ -124,14 +124,11 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
     try {
         conn = await getConn();
 
-        const busca = String(req.query.busca || "").trim();
-        const status = String(req.query.status || "").trim();
-        const prioridade = String(req.query.prioridade || "").trim();
-        const tipo = String(req.query.tipo || "").trim();
-        const ordenacao = String(req.query.ordenacao || "").trim();
+        // O quadro só envia a página, o limite e o filtro "minhas".
+        // Busca e filtros por projeto, prioridade e tipo são feitos na própria tela.
         const minhas = String(req.query.minhas || "").trim();
         const pagina = Math.max(1, Number(req.query.pagina) || 1);
-        const limite = Math.max(1, Math.min(100, Number(req.query.limite) || 10));
+        const limite = Math.max(1, Math.min(100, Number(req.query.limite) || 100));
         const deslocamento = (pagina - 1) * limite;
 
         let sql = `
@@ -159,7 +156,6 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
             SELECT COUNT(*) AS "total"
             FROM demandas d
             INNER JOIN projetos p ON d.id_projeto = p.id
-            LEFT JOIN usuarios u ON d.id_responsavel = u.id
             WHERE 1 = 1
         `;
 
@@ -176,60 +172,12 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
             binds.idUsuarioMinhas = req.session.usuario!.id;
         }
 
-        // Busca por título, projeto ou responsável.
-        if (busca) {
-            filtros += `
-                AND (
-                    LOWER(d.titulo) LIKE LOWER(:busca)
-                    OR LOWER(p.nome) LIKE LOWER(:busca)
-                    OR LOWER(u.nome) LIKE LOWER(:busca)
-                    OR TO_CHAR(d.data_criacao, 'DD/MM/YYYY') LIKE :busca
-                    OR TO_CHAR(d.prazo_finalizacao, 'DD/MM/YYYY') LIKE :busca
-                )
-            `;
-
-            binds.busca = `%${busca}%`;
-        }
-
-        // Filtros.
-        if (status && status.toLowerCase() !== "todos") {
-            filtros += " AND LOWER(d.status) = LOWER(:status)";
-            binds.status = status;
-        }
-
-        if (prioridade && prioridade.toLowerCase() !== "todas") {
-            filtros += " AND LOWER(d.prioridade) = LOWER(:prioridade)";
-            binds.prioridade = prioridade;
-        }
-
-        if (tipo && tipo.toLowerCase() !== "todos") {
-            filtros += " AND LOWER(d.tipo) = LOWER(:tipo)";
-            binds.tipo = tipo;
-        }
-
         // Aplica os mesmos filtros nas duas consultas
         sql += filtros;
         countSql += filtros;
 
-        // Ordenação (com critério de desempate d.id DESC).
-        if (ordenacao === "prioridade") {
-            sql += `
-                ORDER BY CASE LOWER(d.prioridade)
-                    WHEN 'crítica' THEN 1
-                    WHEN 'alta' THEN 2
-                    WHEN 'média' THEN 3
-                    WHEN 'baixa' THEN 4
-                END, d.id DESC
-            `;
-        } else if (ordenacao === "criacao") {
-            sql += " ORDER BY d.data_criacao ASC, d.id DESC";
-        } else if (ordenacao === "prazo") {
-            sql += " ORDER BY d.prazo_finalizacao ASC, d.id DESC";
-        } else if (ordenacao === "status") {
-            sql += " ORDER BY d.status ASC, d.id DESC";
-        } else {
-            sql += " ORDER BY d.data_criacao DESC, d.id DESC";
-        }
+        // Mais recentes primeiro (d.id desempata, para a paginação ficar estável)
+        sql += " ORDER BY d.data_criacao DESC, d.id DESC";
 
         // Paginação no final da consulta principal.
         sql += `
