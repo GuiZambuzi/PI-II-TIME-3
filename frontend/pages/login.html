@@ -6,12 +6,12 @@
     Descrição: Este arquivo contém a estrutura HTML da página de login, 
     incluindo o formulário de autenticação e os elementos de interface do usuário.
 
-    Formulário de login: campos de e-mail e senha, botão de envio,
-    link para recuperação de senha e opção de lembrar-me.
+    Formulário de login: campos de e-mail e senha (com o botão de mostrar/ocultar)
+    e o botão de envio. A validação e o envio para a API ficam no login.js.
 -->
 
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -29,9 +29,10 @@
 
             <div class="container-form-wrap">
 
+                <!-- logo e nome do sistema -->
                 <div class="container-brand">
                     <div class="brand-mark">
-                        <img src="../imgs/logos/demandly_icon_black.webp"/>
+                        <img src="../imgs/logos/demandly_icon_black.webp" alt="Logo do Demandly"/>
                     </div>
                     <span class="brand-name">Demandly</span>
                 </div>
@@ -39,14 +40,17 @@
                 <h1>Bem-vindo de volta</h1>
                 <p class="subtitle">Entre para acompanhar suas demandas.</p>
 
+                <!-- novalidate: a validação é feita pelo login.js, com mensagens em português -->
                 <form id="formLogin" novalidate>
 
+                    <!-- campo de e-mail; a mensagem de erro aparece na div logo abaixo -->
                     <div class="container-field">
                         <label for="email">E-mail</label>
                         <input type="email" id="email" name="email" required autocomplete="email" placeholder="email@empresa.com">
                         <div id="erroEmail" class="invalid-feedback"></div>
                     </div>
 
+                    <!-- campo de senha com o botão de mostrar/ocultar e a regra da senha -->
                     <div class="container-field">
                         <label for="password">Senha</label>
                         <input type="password" id="password" name="password" placeholder="Sua senha">
@@ -55,14 +59,7 @@
                         <div class="form-text">Mínimo de 8 caracteres, uma maiúscula, uma minúscula e um número.</div>
                     </div>
 
-                    <div class="row-between">
-                        <label class="remember">
-                            <input type="checkbox">
-                            Lembrar-me
-                        </label>
-                        <a href="#">Esqueci minha senha</a>
-                    </div>
-
+                    <!-- envia o formulário; o login.js desabilita o botão enquanto espera a API -->
                     <button type="submit" id="botaoEntrar" class="btn-primary">Entrar</button>
                 </form>
 
