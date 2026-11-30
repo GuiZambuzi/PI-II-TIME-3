@@ -2,6 +2,7 @@ import express from 'express';
 import session from 'express-session';
 import cors from 'cors';
 import demandasRouter from './routes/listagemDemanda';
+import kanbanRouter from './routes/kanban';
 import usuariosRouter from './routes/usuarios';
 import cadastroDemandaRouter from './routes/cadastroDemanda';
 import detalhesDemandasRouter from './routes/detalhesDemandas';
@@ -55,7 +56,11 @@ app.get('/', (req, res) => {
 // Rota do dashboard (resumo das demandas)
 app.use('/dashboard', dashboardRouter);
 
-// Rota de listagem de demandas
+// Rotas do quadro de demandas (Kanban): GET /demandas/kanban e PATCH /demandas/kanban/:id/status
+// Precisa vir ANTES de /demandas, senão "kanban" seria lido como o :id de uma demanda
+app.use('/demandas/kanban', exigirLogin, kanbanRouter);
+
+// Rota de listagem de demandas (tabela)
 // exigirLogin (João Victor Grisolia Luis): sem login, as rotas de /demandas respondem 401
 app.use('/demandas', exigirLogin, demandasRouter);
 

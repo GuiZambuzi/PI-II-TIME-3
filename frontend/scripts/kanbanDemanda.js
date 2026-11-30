@@ -77,7 +77,7 @@ async function carregarDemandas() {
                 minhas: filtroAtribuicao,
             });
 
-            const resposta = await fetch(`${API_URL}/demandas?${parametros.toString()}`, {
+            const resposta = await fetch(`${API_URL}/demandas/kanban?${parametros.toString()}`, {
                 method: 'GET',
                 credentials: 'include',
             });
@@ -337,7 +337,7 @@ function renderizarDemandas(demandas) {
 // altera o status da demanda no banco de dados
 async function alterarStatus(id, novoStatus) {
     try {
-        const resposta = await fetch(`${API_URL}/demandas/${id}/status`, {
+        const resposta = await fetch(`${API_URL}/demandas/kanban/${id}/status`, {
             method: 'PATCH',
             credentials: 'include',
             headers: {
