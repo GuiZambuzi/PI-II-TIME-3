@@ -1,3 +1,13 @@
+/*
+ * Autor: Diego Prandi Silva
+ * Arquivo: detalhesDemanda.css
+ * Descrição: Estilos da tela de detalhes da demanda (cabeçalho da página, card
+ * com as informações, comentários e histórico de alterações).
+ *
+ * Alterações de Guilherme Henrique Lopes Zambuzi: estilos do menu de alteração
+ * de status e do popup de mensagens (trecho marcado no final do arquivo).
+ */
+
 body {
     display: flex;
     flex-direction: column;
@@ -182,6 +192,7 @@ body {
     color: #94a3b8;
 }
 
+/* Menu de alteração de status e popup de mensagens - Guilherme Henrique Lopes Zambuzi */
 .menuStatus {
     position: relative;
     display: inline-block;
