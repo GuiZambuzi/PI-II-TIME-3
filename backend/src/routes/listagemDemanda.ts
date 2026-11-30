@@ -59,7 +59,7 @@ router.get("/", async (req: Request, res: Response) => {
         let filtros = visiveis.sql;
         const binds: any = { ...visiveis.binds };
 
-        // Busca por título, projeto ou responsável.
+        // Busca por título, projeto, responsável ou descrição.
         if (busca) {
             filtros += `
                 AND (
@@ -68,6 +68,7 @@ router.get("/", async (req: Request, res: Response) => {
                     OR LOWER(u.nome) LIKE LOWER(:busca)
                     OR TO_CHAR(d.data_criacao, 'DD/MM/YYYY') LIKE :busca
                     OR TO_CHAR(d.prazo_finalizacao, 'DD/MM/YYYY') LIKE :busca
+                    OR LOWER(DBMS_LOB.SUBSTR(d.descricao, 4000, 1)) LIKE LOWER(:busca)
                 )
             `;
 
