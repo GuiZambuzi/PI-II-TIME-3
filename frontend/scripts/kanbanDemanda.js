@@ -207,6 +207,13 @@ function criarElemento(tag, classe, texto) {
 function criarCard(demanda) {
     const card = criarElemento('div', 'card-demanda');
 
+    // permite clicar no card para abrir os detalhes da demanda
+    card.style.cursor = 'pointer';
+
+    card.addEventListener('click', function () {
+        window.location.href = `detalhesDemanda.html?id=${demanda.id}`;
+    });
+
     // parte superior do card
     const topo = criarElemento('div', 'card-topo');
 
@@ -256,7 +263,9 @@ function criarCard(demanda) {
     rodape.appendChild(criarElemento('span', 'card-prazo', formatarData(demanda.prazoFinalizacao)));
 
     //Dias uteis aberto
-    rodape.appendChild(criarElemento('span', 'card-dias', (demanda.diasUteisAberto ?? 0) + ' dias úteis'));
+    rodape.appendChild(
+        criarElemento('span', 'card-dias', (demanda.diasUteisAberto ?? 0) + ' dias úteis')
+    );
 
     card.appendChild(rodape);
 
@@ -280,7 +289,12 @@ function criarCard(demanda) {
         seletorStatus.appendChild(opcao);
     });
 
-    seletorStatus.addEventListener('change', function () {
+    seletorStatus.addEventListener('click', function (evento) {
+        evento.stopPropagation();
+    });
+
+    seletorStatus.addEventListener('change', function (evento) {
+        evento.stopPropagation();
         alterarStatus(demanda.id, seletorStatus.value);
     });
 
