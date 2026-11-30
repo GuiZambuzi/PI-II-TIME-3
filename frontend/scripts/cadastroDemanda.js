@@ -1,7 +1,6 @@
 /* 
  * Autor: Guilherme Henrique Lopes Zambuzi
- * Descrição: Validações de frontend, listagem dinâmica de projetos/responsáveis e regras de perfil para a tela de Cadastro de Demandas - PI2.
- */
+ * Descrição: Validações de frontend e listagem dinâmica de projetos/responsáveis para a tela de Cadastro e Edição de Demandas - PI2. */
 
 const API_URL = "http://localhost:3000";
 
@@ -20,20 +19,6 @@ document.addEventListener("DOMContentLoaded", async function() {
                 window.location.href = "listagemDemanda.html";
             }
         });
-    }
-
-    let usuarioLogado = null;
-
-    // 0. VERIFICAR SESSÃO E PERFIL DO USUÁRIO LOGADO
-    try {
-        const respSessao = await fetch(`${API_URL}/sessao`, {
-            credentials: "include"
-        });
-        if (respSessao.ok) {
-            usuarioLogado = await respSessao.json();
-        }
-    } catch (e) {
-        console.log("Usuário não autenticado ou sessão expirada.");
     }
 
     // 1. CARREGAR OS PROJETOS DO SERVIDOR AO ABRIR A PÁGINA
@@ -108,14 +93,10 @@ document.addEventListener("DOMContentLoaded", async function() {
                 selectResponsavel.appendChild(option);
             });
 
-            // Membro da equipe só pode selecionar a si mesmo.
-            if (usuarioLogado?.perfil === "Membro da Equipe") {
-                selectResponsavel.value = String(usuarioLogado.id);
-                selectResponsavel.disabled = true;
-            } else {
-                selectResponsavel.value = String(responsavelSelecionado || "");
-                selectResponsavel.disabled = false;
-            }
+                        // Esta tela só abre para Administrador e Líder: o responsável é livre
+            // entre os usuários do projeto listados acima.
+            selectResponsavel.value = String(responsavelSelecionado || "");
+            selectResponsavel.disabled = false;
 
         } catch (erro) {
             console.error("Erro ao buscar responsáveis:", erro);
@@ -224,11 +205,8 @@ document.addEventListener("DOMContentLoaded", async function() {
             formularioValido = false;
         }
 
-        // Responsável (se estiver travado para membro da equipe, garante o ID dele)
-        const id_responsavel =
-            usuarioLogado?.perfil === "Membro da Equipe"
-                ? usuarioLogado.id
-                : selectResponsavel.value;
+                // Responsável (opcional)
+        const id_responsavel = selectResponsavel.value;
 
         // Validação do Prazo de Finalização
         const prazo_finalizacao = document.getElementById("prazo_finalizacao").value;
@@ -267,7 +245,8 @@ document.addEventListener("DOMContentLoaded", async function() {
                 prioridade,
                 id_projeto,
                 id_responsavel: id_responsavel || null,
-                prazo_finalizacao: prazo_finalizacao || null,                descricao
+                prazo_finalizacao: prazo_finalizacao || null, 
+                descricao
             };
 
             try {
@@ -303,11 +282,6 @@ document.addEventListener("DOMContentLoaded", async function() {
                 form.reset();
 
                 await carregarResponsaveis("");
-                
-                // Reaplica a trava de membro da equipe caso limpe o form
-                if (usuarioLogado && usuarioLogado.perfil === "Membro da Equipe") {
-                    selectResponsavel.value = usuarioLogado.id;
-                }
 
             } catch (erro) {
                 console.error("Erro de conexão:", erro);

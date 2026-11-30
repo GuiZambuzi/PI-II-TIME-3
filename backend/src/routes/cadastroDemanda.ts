@@ -153,8 +153,6 @@ router.get("/projetos", exigirLogin, async (req: Request, res: Response) => {
 
 // 2. ROTA POST /demandas: Cadastra uma nova demanda com validações e persistência no Oracle
 // Só Administrador e Líder de Projeto criam demandas (Membro da Equipe recebe 403)
-// 2. ROTA POST /demandas: Cadastra uma nova demanda com validações e persistência no Oracle
-// Só Administrador e Líder de Projeto criam demandas (Membro da Equipe recebe 403)
 router.post("/demandas", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), async (req: Request, res: Response) => {
     const { titulo, descricao, tipo, prioridade, id_projeto, id_responsavel, prazo_finalizacao } = req.body;
 
@@ -289,7 +287,7 @@ interface DemandaEdicao extends DemandaPermissao {
     descricao: string;
     tipo: string;
     prioridade: string;
-    prazo: string;              // AAAA-MM-DD
+    prazo: string | null;       // AAAA-MM-DD (nulo se a demanda não tem prazo)
     responsavelNome: string | null;
 }
 
@@ -310,7 +308,7 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
     // Mesmos campos obrigatórios do cadastro (o responsável continua opcional)
     if (!titulo || !descricao || !tipo || !prioridade) {
         return res.status(400).json({
-            mensagem: "Dados incompletos. Título, descrição, tipo, prioridade e prazo são obrigatórios."
+            mensagem: "Dados incompletos. Título, descrição, tipo e prioridade são obrigatórios."
         });
     }
 
@@ -336,7 +334,7 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
     }
 
     const novaDescricao = String(descricao).trim();
-    const novoPrazo = String(prazo_finalizacao);
+    const novoPrazo: string | null = prazo_finalizacao ? String(prazo_finalizacao).trim() : null;
     const novoResponsavel: number | null =
         id_responsavel === undefined || id_responsavel === null || id_responsavel === ""
             ? null
@@ -387,7 +385,7 @@ router.patch("/demandas/:id", exigirLogin, exigirPerfil(ADMINISTRADOR, LIDER), a
         // 5. Prazo novo: formato, data real e feriado nacional.
         // Só valida se o prazo mudou, para não bloquear a edição de título/descrição
         // de uma demanda antiga cujo prazo já estava salvo.
-        if (prazoMudou) {
+        if (prazoMudou && novoPrazo !== null) {
             const erroPrazo = await validarPrazo(novoPrazo);
             if (erroPrazo) {
                 return res.status(erroPrazo.status).json({ mensagem: erroPrazo.mensagem });

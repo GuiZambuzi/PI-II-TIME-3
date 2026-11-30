@@ -1,6 +1,6 @@
-/* 
+/*
  * Autor: Guilherme Henrique Lopes Zambuzi
- * Descrição: Validações de frontend para a tela de Cadastro - PI2.
+ * Descrição: Estilos da tela de Cadastro e Edição de Demandas - PI2.
  */
 
 :root {
@@ -53,7 +53,7 @@ body {
 /* CONTEÚDO PRINCIPAL (Main) */
 .main-content {
     width: 100%;
-    /* Aumentado para 1200px para caber os dois painéis confortavelmente */
+    /* Largura máxima da tela de cadastro */
     max-width: 1200px; 
     padding: 40px 20px;
     display: flex;
@@ -62,63 +62,6 @@ body {
     align-items: flex-start;
     gap: 24px;
     flex: 1; 
-}
-
-/* =========================================
-   NOVO: LISTA LATERAL DE DEMANDAS
-   ========================================= */
-.demandas-list-container {
-    flex: 1;
-    min-width: 300px;
-    background-color: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 32px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
-}
-
-.demandas-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
-.demanda-item {
-    border: 1px solid var(--border-color);
-    padding: 20px;
-    border-radius: 12px;
-    background-color: var(--white);
-    transition: all 0.3s ease;
-}
-
-.demanda-item:hover {
-    border-color: var(--primary-light);
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
-    transform: translateY(-2px); /* Efeito de pular ao passar o mouse */
-}
-
-.demanda-item h4 {
-    margin: 0 0 6px 0;
-    color: var(--text-main);
-    font-size: 16px;
-    font-weight: 700;
-}
-
-.demanda-item p {
-    font-size: 13px;
-    color: var(--text-secondary);
-    margin: 0 0 16px 0;
-    font-weight: 500;
-}
-
-/* Deixa o botão da lista um pouco menor que os botões padrão */
-.demanda-item .btn {
-    width: 100%;
-    padding: 10px 16px;
-    font-size: 13px;
 }
 
 /* =========================================
@@ -279,34 +222,6 @@ body {
 
 .btn-secondary:active {
     background-color: var(--btn-sec-active);
-}
-
-/* =========================================
-   VISUAL DO CAMPO DE EDIÇÃO (BLOQUEADO/LEITURA)
-   ========================================= */
-.campo-bloqueado {
-    /* Mantém o mesmo tamanho e formato dos seus campos normais */
-    padding: 14px 16px;
-    border-radius: 10px;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 15px;
-    font-weight: 500;
-    width: 100%;
-    
-    /* Cores que indicam que não pode ser editado */
-    background-color: #F1F5F9; /* Um cinza bem claro, diferente do fundo branco normal */
-    color: var(--text-secondary); /* Texto mais apagado */
-    border: 1.5px dashed #CBD5E1; /* Borda tracejada, um padrão visual excelente para campos inativos */
-    
-    /* Remove ações */
-    cursor: not-allowed; /* Cursor de "proibido" */
-    outline: none;
-}
-
-/* Garante que o campo bloqueado não mude de cor se o usuário clicar nele */
-.campo-bloqueado:focus {
-    border: 1.5px dashed #CBD5E1;
-    box-shadow: none;
 }
 
 /* MENSAGENS DE ERRO JS */
