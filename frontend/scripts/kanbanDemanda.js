@@ -1,3 +1,15 @@
+/*
+ * Autor: Diego Prandi Silva
+ * Arquivo: kanbanDemanda.js
+ * Descrição: Lógica da tela do quadro de demandas (Kanban). Carrega as demandas
+ * da API, monta uma coluna por status com os cards, aplica a busca e os filtros
+ * (projeto, prioridade, tipo e "Minhas demandas") e altera o status de uma
+ * demanda direto pelo card.
+ *
+ * Alterações de Guilherme Henrique Lopes Zambuzi: uso das rotas /demandas/kanban
+ * (listagem e alteração de status) e exibição dos dias úteis em aberto no card.
+ */
+
 const API_URL = 'http://localhost:3000';
 
 // status utilizados no banco de dados

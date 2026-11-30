@@ -1,3 +1,22 @@
+/*
+ * Arquivo: server.ts
+ * Descrição: Ponto de entrada da API (Express, porta 3000). Configura o CORS,
+ * a leitura de JSON e a sessão com cookie, monta as rotas do sistema e conecta
+ * ao Oracle antes de iniciar o servidor.
+ *
+ * Arquivo compartilhado pela equipe. Autoria de cada trecho (conforme o
+ * histórico de commits do GitHub):
+ * - Diego Prandi Silva: configuração inicial do servidor (express, express.json,
+ *   porta, rotas de teste, app.listen) e montagem da rota de detalhes da demanda;
+ * - Rafael França Cardoso: montagem da rota de listagem de demandas;
+ * - Guilherme Henrique Lopes Zambuzi: montagem das rotas de cadastro de demandas
+ *   e do quadro Kanban (/demandas/kanban);
+ * - João Pedro Barbosa da Silva: montagem da rota do dashboard;
+ * - João Victor Grisolia Luis: CORS, sessão (express-session), exigirLogin nas
+ *   rotas de /demandas, rotas de usuários/autenticação e conexão com o Oracle
+ *   (conectarBanco).
+ */
+
 import express from 'express';
 import session from 'express-session';
 import cors from 'cors';

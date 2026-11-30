@@ -1,3 +1,21 @@
+-- =====================================================
+-- Arquivo: script.sql
+-- Descrição: Script do banco de dados Oracle do sistema. Cria as tabelas
+-- (usuarios, projetos, usuario_projetos, demandas, comentarios e
+-- historico_alteracoes), os triggers das regras do escopo e insere os dados
+-- de teste (usuários, projetos, vínculos, demandas e comentários).
+--
+-- Arquivo compartilhado pela equipe. Autoria de cada trecho (conforme o
+-- histórico de commits do GitHub):
+-- - Diego Prandi Silva: criação das tabelas e inserts iniciais (usuários,
+--   projetos, vínculos, demandas e comentários);
+-- - Rafael França Cardoso: triggers (sem exclusão física de demandas e do
+--   histórico, data da última atualização automática), prazo opcional, novos
+--   vínculos e ajustes nos dados das demandas;
+-- - João Victor Grisolia Luis: coluna senha_hash e senhas dos usuários com hash
+--   bcrypt, e o ajuste do IDENTITY no final do script.
+-- =====================================================
+
 -- -----------------------------------------------------
 -- 1. Tabela de Usuários
 -- -----------------------------------------------------
