@@ -307,6 +307,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding-top: 10px;
     border-top: 1px solid #e2e8f0;
@@ -425,3 +426,37 @@ body {
     background-color: #f3e8ff;
     color: #7e22ce;
 }
+
+.card-dias {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background-color: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* 5 a 9 dias úteis em aberto */
+.card-dias-atencao {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+/* 10 dias úteis ou mais */
+.card-dias-alerta {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.tag-prioridade {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+

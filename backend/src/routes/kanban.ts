@@ -86,7 +86,8 @@ async function obterSetFeriados(anoInicial: number, anoFinal: number): Promise<S
     return set;
 }
 
-// Conta os dias úteis entre a criação (não conta o próprio dia) e a data final
+// Conta os dias úteis desde o dia da abertura até a data final (inclusive os dois),
+// sem contar sábados, domingos e feriados nacionais
 function calcularDiasUteis(
     dataCriacaoRaw: unknown,
     dataFimRaw: unknown,
@@ -97,11 +98,12 @@ function calcularDiasUteis(
     const fimPadrao = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
     const fim = extrairDataLocal(dataFimRaw) ?? fimPadrao;
 
-    if (!inicio || fim <= inicio) {
+        if (!inicio || fim < inicio) {
         return 0;
     }
 
-    const cursor = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 1);
+    // Começa no próprio dia da abertura e vai até a data final, inclusive
+    const cursor = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate());
     let diasUteis = 0;
 
     while (cursor <= fim) {

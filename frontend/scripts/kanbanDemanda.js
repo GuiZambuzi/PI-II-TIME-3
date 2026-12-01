@@ -217,8 +217,26 @@ function criarCard(demanda) {
     // parte superior do card
     const topo = criarElemento('div', 'card-topo');
 
-    topo.appendChild(criarElemento('span', 'card-id', '#' + demanda.id));
-    topo.appendChild(criarElemento('span', 'tag', demanda.prioridade || 'Sem prioridade'));
+        topo.appendChild(criarElemento('span', 'card-id', '#' + demanda.id));
+
+    // etiqueta de prioridade com a cor correspondente
+    const classesPrioridade = {
+        'crítica': 'prioridade-critica',
+        'critica': 'prioridade-critica',
+        'alta': 'prioridade-alta',
+        'média': 'prioridade-media',
+        'media': 'prioridade-media',
+        'baixa': 'prioridade-baixa',
+    };
+
+    const tagPrioridade = criarElemento('span', 'tag tag-prioridade', demanda.prioridade || 'Sem prioridade');
+    const classePrioridade = classesPrioridade[normalizarTexto(demanda.prioridade)];
+
+    if (classePrioridade) {
+        tagPrioridade.classList.add(classePrioridade);
+    }
+
+    topo.appendChild(tagPrioridade);
 
     card.appendChild(topo);
 
@@ -262,10 +280,18 @@ function criarCard(demanda) {
 
     rodape.appendChild(criarElemento('span', 'card-prazo', formatarData(demanda.prazoFinalizacao)));
 
-    //Dias uteis aberto
-    rodape.appendChild(
-        criarElemento('span', 'card-dias', (demanda.diasUteisAberto ?? 0) + ' dias úteis')
-    );
+    // Dias úteis em aberto: singular/plural e cor conforme o tempo
+    const dias = Number(demanda.diasUteisAberto ?? 0);
+    let classeDias = 'card-dias';
+    if (dias >= 10) {
+        classeDias += ' card-dias-alerta';
+    } else if (dias >= 5) {
+        classeDias += ' card-dias-atencao';
+    }
+
+    const spanDias = criarElemento('span', classeDias, dias === 1 ? '1 dia útil' : dias + ' dias úteis');
+    spanDias.title = 'Dias úteis desde a abertura (sem fins de semana e feriados)';
+    rodape.appendChild(spanDias);
 
     card.appendChild(rodape);
 
