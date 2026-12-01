@@ -257,7 +257,7 @@ O acesso exige login, e as permissões são verificadas no backend (respostas `4
 * **Login:** autenticação por e-mail e senha. As telas internas exigem login e mostram, no cabeçalho, o nome e o perfil do usuário e o botão **Sair**.
 * **Dashboard:** totais por status, prioridade e tipo, demandas críticas em aberto e demandas próximas do prazo (próximos 7 dias).
 * **Listagem de demandas:** filtros por status, prioridade e tipo, busca textual, ordenação (prioridade, data de criação, prazo ou status) e paginação; o botão de visualizar leva aos detalhes da demanda.
-* **Quadro de demandas (Kanban):** uma coluna por status, busca, filtros por projeto, prioridade, tipo e "Minhas demandas", contador de dias úteis em aberto (sem sábados, domingos e feriados nacionais) e alteração de status direto no card.
+* **Quadro de demandas (Kanban):** uma coluna por status, busca, filtros por projeto, prioridade, tipo e "Minhas demandas", contador de dias úteis até o prazo(sem sábados, domingos e feriados nacionais) e alteração de status direto no card.
 * **Cadastro/Edição de demanda:** criação e edição dos dados da demanda (título, descrição, tipo, prioridade, responsável e prazo). Disponível para Administrador e Líder de Projeto.
 * **Detalhes da demanda:** dados completos, alteração de status, cancelamento, comentários e histórico de alterações.
 
