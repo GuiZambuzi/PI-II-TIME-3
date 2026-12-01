@@ -428,7 +428,6 @@ async function alterarStatus(id, novoStatus) {
 
         if (demanda) {
             demanda.status = dados.demanda.status;
-            demanda.diasUteisAberto = dados.demanda.diasUteisAberto;
         }
 
         // atualiza as colunas
