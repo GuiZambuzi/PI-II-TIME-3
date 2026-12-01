@@ -2,8 +2,8 @@
  * Autor: Guilherme Henrique Lopes Zambuzi
  * Descrição: Rotas do quadro de demandas (Kanban):
  *  - GET /demandas/kanban: lista as demandas que o usuário pode ver (com o filtro
- *    "minhas" e paginação) com o contador de dias úteis em aberto, que não conta
- *    sábados, domingos nem feriados nacionais;
+ *    "minhas" e paginação) com o contador de dias úteis que faltam até o prazo de
+ *    finalização, que não conta sábados, domingos nem feriados nacionais;
  *  - PATCH /demandas/kanban/:id/status: muda o status do card respeitando o ciclo
  *    de vida e as permissões de cada perfil (regras em middleware/permissoes.ts)
  *    e registra a mudança no histórico de alterações.
@@ -36,11 +36,7 @@ for (const status of Object.keys(TRANSICOES_STATUS)) {
     STATUS_CANONICOS[normalizar(status)] = status;
 }
 
-// Demanda encerrada: o contador de dias úteis para de crescer
-const ehEncerrada = (status: unknown): boolean => {
-    const s = normalizar(status);
-    return s === "concluída" || s === "cancelada";
-};
+
 
 function extrairDataLocal(valor: unknown): Date | null {
     if (!valor) return null;
@@ -86,24 +82,34 @@ async function obterSetFeriados(anoInicial: number, anoFinal: number): Promise<S
     return set;
 }
 
-// Conta os dias úteis desde o dia da abertura até a data final (inclusive os dois),
-// sem contar sábados, domingos e feriados nacionais
-function calcularDiasUteis(
-    dataCriacaoRaw: unknown,
-    dataFimRaw: unknown,
+// Conta quantos dias úteis faltam até o prazo de finalização, sem contar sábados,
+// domingos e feriados nacionais.
+// - prazo no futuro: número positivo (hoje não conta; o dia do prazo conta)
+// - prazo hoje: 0
+// - prazo vencido: número negativo (dias úteis de atraso)
+// - demanda sem prazo: null
+function calcularDiasUteisRestantes(
+    prazoRaw: unknown,
     feriadosSet: Set<string>
-): number {
-    const inicio = extrairDataLocal(dataCriacaoRaw);
-    const agora = new Date();
-    const fimPadrao = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
-    const fim = extrairDataLocal(dataFimRaw) ?? fimPadrao;
+): number | null {
+    const prazo = extrairDataLocal(prazoRaw);
+    if (!prazo) {
+        return null;
+    }
 
-        if (!inicio || fim < inicio) {
+    const agora = new Date();
+    const hoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+
+    if (prazo.getTime() === hoje.getTime()) {
         return 0;
     }
 
-    // Começa no próprio dia da abertura e vai até a data final, inclusive
-    const cursor = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate());
+    const atrasado = prazo < hoje;
+    const inicio = atrasado ? prazo : hoje;
+    const fim = atrasado ? hoje : prazo;
+
+    // Conta no intervalo (inicio, fim]: o primeiro dia não entra, o último entra
+    const cursor = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + 1);
     let diasUteis = 0;
 
     while (cursor <= fim) {
@@ -117,7 +123,7 @@ function calcularDiasUteis(
         cursor.setDate(cursor.getDate() + 1);
     }
 
-    return diasUteis;
+    return atrasado ? -diasUteis : diasUteis;
 }
 
 router.get("/", exigirLogin, async (req: Request, res: Response) => {
@@ -200,33 +206,30 @@ router.get("/", exigirLogin, async (req: Request, res: Response) => {
 
         const linhas: any[] = resultado.rows || [];
 
-        // Carrega os feriados dos anos que o contador precisa (do mais antigo ao atual)
+        // Carrega os feriados dos anos que o contador precisa (do ano atual ao ano dos prazos)
         const anoAtual = new Date().getFullYear();
         let menorAno = anoAtual;
+        let maiorAno = anoAtual;
         for (const item of linhas) {
-            const dtCriacao = extrairDataLocal(item.dataCriacao);
-            if (dtCriacao && dtCriacao.getFullYear() < menorAno) {
-                menorAno = dtCriacao.getFullYear();
+            const dtPrazo = extrairDataLocal(item.prazoFinalizacao);
+            if (dtPrazo) {
+                menorAno = Math.min(menorAno, dtPrazo.getFullYear());
+                maiorAno = Math.max(maiorAno, dtPrazo.getFullYear());
             }
         }
 
         // Se a API de feriados falhar, o contador segue só sem sábados e domingos
         let feriadosSet = new Set<string>();
         try {
-            feriadosSet = await obterSetFeriados(menorAno, anoAtual);
+            feriadosSet = await obterSetFeriados(menorAno, maiorAno);
         } catch (erroApi) {
             console.warn("Aviso: falha ao carregar feriados para o contador de dias úteis:", erroApi);
         }
 
-        const demandas = linhas.map((item) => {
-            // demanda encerrada para de contar na última atualização; as demais contam até hoje
-            const dataLimite = ehEncerrada(item.status) ? item.dataUltimaAtualizacao : new Date();
-
-            return {
-                ...item,
-                diasUteisAberto: calcularDiasUteis(item.dataCriacao, dataLimite, feriadosSet)
-            };
-        });
+        const demandas = linhas.map((item) => ({
+            ...item,
+            diasUteisRestantes: calcularDiasUteisRestantes(item.prazoFinalizacao, feriadosSet)
+        }));
 
         return res.status(200).json({
             demandas,
@@ -276,7 +279,7 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
         conn = await getConn();
 
         interface DemandaStatusRow extends DemandaPermissao {
-            dataCriacao: string | null;
+            prazoFinalizacao: string | null;
         }
 
         const consulta = await conn.execute<DemandaStatusRow>(
@@ -285,7 +288,7 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
                 d.id_projeto AS "idProjeto",
                 d.id_responsavel AS "idResponsavel",
                 d.status AS "status",
-                TO_CHAR(d.data_criacao, 'YYYY-MM-DD') AS "dataCriacao"
+                TO_CHAR(d.prazo_finalizacao, 'YYYY-MM-DD') AS "prazoFinalizacao"
              FROM demandas d
              WHERE d.id = :id`,
             { id: idDemanda }
@@ -351,30 +354,29 @@ router.patch("/:id/status", exigirLogin, async (req: Request, res: Response) => 
         // UPDATE e histórico na mesma transação: ou grava os dois, ou nenhum
         await conn.commit();
 
-        // Contador atualizado para o card (a mudança já foi gravada; falha aqui não a desfaz)
+               // Contador atualizado para o card (a mudança já foi gravada; falha aqui não a desfaz)
         const anoAtual = new Date().getFullYear();
-        const dtCriacao = extrairDataLocal(atual.dataCriacao);
-        const anoInicial = dtCriacao ? dtCriacao.getFullYear() : anoAtual;
+        const dtPrazo = extrairDataLocal(atual.prazoFinalizacao);
+        const anoPrazo = dtPrazo ? dtPrazo.getFullYear() : anoAtual;
 
         let feriadosSet = new Set<string>();
         try {
-            feriadosSet = await obterSetFeriados(anoInicial, anoAtual);
+            feriadosSet = await obterSetFeriados(
+                Math.min(anoAtual, anoPrazo),
+                Math.max(anoAtual, anoPrazo)
+            );
         } catch (erroApi) {
             console.warn("Aviso: falha ao carregar feriados após atualizar status:", erroApi);
         }
 
-        const diasUteisAberto = calcularDiasUteis(
-            atual.dataCriacao,
-            ehEncerrada(novoStatus) ? formatarDataISO(new Date()) : new Date(),
-            feriadosSet
-        );
+        const diasUteisRestantes = calcularDiasUteisRestantes(atual.prazoFinalizacao, feriadosSet);
 
         return res.status(200).json({
             mensagem: "Status atualizado com sucesso.",
             demanda: {
                 id: atual.id,
                 status: novoStatus,
-                diasUteisAberto
+                diasUteisRestantes
             }
         });
     } catch (erro) {
