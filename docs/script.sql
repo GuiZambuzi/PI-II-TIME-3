@@ -1,21 +1,3 @@
--- =====================================================
--- Arquivo: script.sql
--- Descrição: Script do banco de dados Oracle do sistema. Cria as tabelas
--- (usuarios, projetos, usuario_projetos, demandas, comentarios e
--- historico_alteracoes), os triggers das regras do escopo e insere os dados
--- de teste (usuários, projetos, vínculos, demandas e comentários).
---
--- Arquivo compartilhado pela equipe. Autoria de cada trecho (conforme o
--- histórico de commits do GitHub):
--- - Diego Prandi Silva: criação das tabelas e inserts iniciais (usuários,
---   projetos, vínculos, demandas e comentários);
--- - Rafael França Cardoso: triggers (sem exclusão física de demandas e do
---   histórico, data da última atualização automática), prazo opcional, novos
---   vínculos e ajustes nos dados das demandas;
--- - João Victor Grisolia Luis: coluna senha_hash e senhas dos usuários com hash
---   bcrypt, e o ajuste do IDENTITY no final do script.
--- =====================================================
-
 -- -----------------------------------------------------
 -- 1. Tabela de Usuários
 -- -----------------------------------------------------
@@ -176,64 +158,61 @@ INSERT INTO usuario_projetos (id_usuario, id_projeto) VALUES (10, 3);
 -- -----------------------------------------------------
 -- 4. Inserção de Demandas
 -- -----------------------------------------------------
--- -----------------------------------------------------
--- 4. Inserção de Demandas
--- -----------------------------------------------------
+
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(1, 'Corrigir erro no login', 'O sistema apresenta erro ao inserir a senha correta.', 'Defeito', 'Crítica', 'Aberta', 1, 3, TO_TIMESTAMP('2026-10-10 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-18', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-10 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(2, 'Criar tela de cadastro', 'Desenvolver formulário para cadastrar novos usuários.', 'Tarefa', 'Alta', 'Em andamento', 1, 3, TO_TIMESTAMP('2026-10-11 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-22', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-14 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(3, 'Melhorar pesquisa de demandas', 'Permitir localizar demandas pelo título ou pela descrição.', 'Melhoria', 'Média', 'Em revisão', 1, 3, TO_TIMESTAMP('2026-10-12 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-25', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(4, 'Atualizar documentação', 'Revisar as instruções de instalação e utilização do sistema.', 'Documentação', 'Baixa', 'Concluída', 1, 2, TO_TIMESTAMP('2026-10-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-12', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-11 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(5, 'Corrigir falha no aplicativo', 'O aplicativo fecha ao abrir a página de perfil.', 'Defeito', 'Alta', 'Cancelada', 2, 4, TO_TIMESTAMP('2026-10-03 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-15', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-08 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(6, 'Implementar notificações', 'Enviar notificações quando uma demanda for atualizada.', 'Tarefa', 'Média', 'Aberta', 2, 4, TO_TIMESTAMP('2026-10-13 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-19', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-13 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(7, 'Adicionar filtro por projeto', 'Permitir filtrar a listagem pelo projeto relacionado.', 'Melhoria', 'Crítica', 'Em andamento', 3, 9, TO_TIMESTAMP('2026-10-14 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-17', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(8, 'Documentar API', 'Registrar as rotas GET e POST e seus parâmetros.', 'Documentação', 'Baixa', 'Aberta', 3, 10, TO_TIMESTAMP('2026-10-15 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-30', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-15 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(9, 'Corrigir validação do formulário', 'O formulário aceita campos obrigatórios vazios.', 'Defeito', 'Alta', 'Em revisão', 2, 4, TO_TIMESTAMP('2026-10-08 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-20', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(10, 'Criar relatório de desempenho', 'Exibir indicadores de demandas por status e prioridade.', 'Tarefa', 'Média', 'Concluída', 3, 9, TO_TIMESTAMP('2026-09-28 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-10', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-09 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES 
+(11, 'Melhorar acessibilidade', 'Ajustar textos e navegação para facilitar o uso da interface.', 'Melhoria', 'Baixa', 'Em andamento', 1, 3, TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-05', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
 INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
-(1, 'Corrigir erro no login', 'O sistema apresenta erro ao inserir a senha correta.', 'Defeito', 'Crítica', 'Aberta', 1, 3, TO_TIMESTAMP('2026-11-20 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-05', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-25 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+(12, 'Corrigir erro no relatório', 'O relatório apresenta contagens incorretas de demandas abertas.', 'Defeito', 'Crítica', 'Aberta', 3, NULL, TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-10-18', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-16 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
-INSERT INTO demandas VALUES
-(2, 'Criar tela de cadastro', 'Desenvolver formulário para cadastrar novos usuários.', 'Tarefa', 'Alta', 'Em andamento', 1, 3, TO_TIMESTAMP('2026-11-21 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-08', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-26 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
+(13, 'Revisar autenticação do sistema', 'Verificar a segurança do processo de autenticação dos usuários.', 'Tarefa', 'Alta', 'Aberta', 1, 2, TO_TIMESTAMP('2026-10-17 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-02', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-17 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
-INSERT INTO demandas VALUES
-(3, 'Melhorar pesquisa de demandas', 'Permitir localizar demandas pelo título ou pela descrição.', 'Melhoria', 'Média', 'Em revisão', 1, 3, TO_TIMESTAMP('2026-11-19 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-10', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-27 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
+(14, 'Implementar recuperação de senha', 'Criar funcionalidade para recuperação de senha por e-mail.', 'Melhoria', 'Média', 'Em andamento', 3, 2, TO_TIMESTAMP('2026-10-18 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-06', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-19 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
-INSERT INTO demandas VALUES
-(4, 'Atualizar documentação', 'Revisar as instruções de instalação e utilização do sistema.', 'Documentação', 'Baixa', 'Concluída', 1, 2, TO_TIMESTAMP('2026-11-10 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-22', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-21 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
+(15, 'Ajustar layout da tela inicial', 'Corrigir espaçamentos e alinhamentos dos componentes da tela inicial do aplicativo.', 'Melhoria', 'Baixa', 'Aberta', 2, 5, TO_TIMESTAMP('2026-10-19 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-08', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-19 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
-INSERT INTO demandas VALUES
-(5, 'Corrigir falha no aplicativo', 'O aplicativo fecha ao abrir a página de perfil.', 'Defeito', 'Alta', 'Cancelada', 2, 4, TO_TIMESTAMP('2026-11-12 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-25', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-18 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
+(16, 'Corrigir sincronização de dados', 'Corrigir falhas na sincronização das informações entre o aplicativo e o servidor.', 'Defeito', 'Crítica', 'Em revisão', 2, 5, TO_TIMESTAMP('2026-10-20 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-04', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-21 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
-INSERT INTO demandas VALUES
-(6, 'Implementar notificações', 'Enviar notificações quando uma demanda for atualizada.', 'Tarefa', 'Média', 'Aberta', 2, 4, TO_TIMESTAMP('2026-11-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-12', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
+(17, 'Revisar permissões de usuários', 'Verificar se os usuários possuem acesso somente às funcionalidades permitidas pelo seu perfil.', 'Tarefa', 'Alta', 'Em andamento', 3, 7, TO_TIMESTAMP('2026-10-21 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-07', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 
-INSERT INTO demandas VALUES
-(7, 'Adicionar filtro por projeto', 'Permitir filtrar a listagem pelo projeto relacionado.', 'Melhoria', 'Crítica', 'Em andamento', 3, 9, TO_TIMESTAMP('2026-11-23 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-03', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-27 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(8, 'Documentar API', 'Registrar as rotas GET e POST e seus parâmetros.', 'Documentação', 'Baixa', 'Aberta', 3, 10, TO_TIMESTAMP('2026-11-24 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-15', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-24 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(9, 'Corrigir validação do formulário', 'O formulário aceita campos obrigatórios vazios.', 'Defeito', 'Alta', 'Em revisão', 2, 4, TO_TIMESTAMP('2026-11-17 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-07', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-27 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(10, 'Criar relatório de desempenho', 'Exibir indicadores de demandas por status e prioridade.', 'Tarefa', 'Média', 'Concluída', 3, 9, TO_TIMESTAMP('2026-11-05 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-18', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-17 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(11, 'Melhorar acessibilidade', 'Ajustar textos e navegação para facilitar o uso da interface.', 'Melhoria', 'Baixa', 'Em andamento', 1, 3, TO_TIMESTAMP('2026-11-25 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-20', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-28 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(12, 'Corrigir erro no relatório', 'O relatório apresenta contagens incorretas de demandas abertas.', 'Defeito', 'Crítica', 'Aberta', 3, NULL, TO_TIMESTAMP('2026-11-26 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-04', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-26 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(13, 'Revisar autenticação do sistema', 'Verificar a segurança do processo de autenticação dos usuários.', 'Tarefa', 'Alta', 'Aberta', 1, 2, TO_TIMESTAMP('2026-11-27 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-18', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-27 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(14, 'Implementar recuperação de senha', 'Criar funcionalidade para recuperação de senha por e-mail.', 'Melhoria', 'Média', 'Em andamento', 3, 2, TO_TIMESTAMP('2026-11-28 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-22', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-29 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(15, 'Ajustar layout da tela inicial', 'Corrigir espaçamentos e alinhamentos dos componentes da tela inicial do aplicativo.', 'Melhoria', 'Baixa', 'Aberta', 2, 5, TO_TIMESTAMP('2026-11-29 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-25', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-29 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(16, 'Corrigir sincronização de dados', 'Corrigir falhas na sincronização das informações entre o aplicativo e o servidor.', 'Defeito', 'Crítica', 'Em revisão', 2, 5, TO_TIMESTAMP('2026-11-20 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-14', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-28 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(17, 'Revisar permissões de usuários', 'Verificar se os usuários possuem acesso somente às funcionalidades permitidas pelo seu perfil.', 'Tarefa', 'Alta', 'Em andamento', 3, 7, TO_TIMESTAMP('2026-11-21 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-16', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-29 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
-INSERT INTO demandas VALUES
-(18, 'Documentar funcionalidades do portal', 'Descrever as principais funcionalidades disponíveis no Portal do Cliente.', 'Documentação', 'Média', 'Aberta', 3, 8, TO_TIMESTAMP('2026-11-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-12-19', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-11-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
-
+INSERT INTO demandas (id, titulo, descricao, tipo, prioridade, status, id_projeto, id_responsavel, data_criacao, prazo_finalizacao, data_ultima_atualizacao) VALUES
+(18, 'Documentar funcionalidades do portal', 'Descrever as principais funcionalidades disponíveis no Portal do Cliente.', 'Documentação', 'Média', 'Aberta', 3, 8, TO_TIMESTAMP('2026-10-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'), TO_DATE('2026-11-10', 'YYYY-MM-DD'), TO_TIMESTAMP('2026-10-22 00:00:00', 'YYYY-MM-DD HH24:MI:SS'));
 -- -----------------------------------------------------
 -- 5. Inserção de Comentários
 -- -----------------------------------------------------
