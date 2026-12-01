@@ -280,18 +280,33 @@ function criarCard(demanda) {
 
     rodape.appendChild(criarElemento('span', 'card-prazo', formatarData(demanda.prazoFinalizacao)));
 
-    // Dias úteis em aberto: singular/plural e cor conforme o tempo
-    const dias = Number(demanda.diasUteisAberto ?? 0);
-    let classeDias = 'card-dias';
-    if (dias >= 10) {
-        classeDias += ' card-dias-alerta';
-    } else if (dias >= 5) {
-        classeDias += ' card-dias-atencao';
-    }
+        // Dias úteis que faltam até o prazo: não aparece em demandas encerradas nem sem prazo
+    const encerrada = ['concluída', 'cancelada'].includes(normalizarTexto(demanda.status));
+    const temContador = demanda.diasUteisRestantes !== null && demanda.diasUteisRestantes !== undefined;
 
-    const spanDias = criarElemento('span', classeDias, dias === 1 ? '1 dia útil' : dias + ' dias úteis');
-    spanDias.title = 'Dias úteis desde a abertura (sem fins de semana e feriados)';
-    rodape.appendChild(spanDias);
+    if (!encerrada && temContador) {
+        const dias = Number(demanda.diasUteisRestantes);
+        let classeDias = 'card-dias';
+        let textoDias;
+
+        if (dias < 0) {
+            const atraso = Math.abs(dias);
+            classeDias += ' card-dias-alerta';
+            textoDias = atraso === 1 ? '1 dia útil em atraso' : atraso + ' dias úteis em atraso';
+        } else if (dias === 0) {
+            classeDias += ' card-dias-atencao';
+            textoDias = 'Vence hoje';
+        } else {
+            if (dias <= 2) {
+                classeDias += ' card-dias-atencao';
+            }
+            textoDias = dias === 1 ? 'Falta 1 dia útil' : 'Faltam ' + dias + ' dias úteis';
+        }
+
+        const spanDias = criarElemento('span', classeDias, textoDias);
+        spanDias.title = 'Dias úteis até o prazo de finalização (sem fins de semana e feriados)';
+        rodape.appendChild(spanDias);
+    }
 
     card.appendChild(rodape);
 
